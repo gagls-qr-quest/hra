@@ -40,8 +40,8 @@ async function spusti() {
     const stanoviste=quest.stations.find( s => s.code ===kod);
     if (stanoviste) {
       obsah.replaceChildren(
-        odsek(stanoviste.title, 'qrq-subtitle'),
-        odsek(stanoviste.question));
+        odsek(stanoviste.name, 'qrq-subtitle'),
+        odsek(stanoviste.task.question));
     } 
     else {
       obsah.replaceChildren(
