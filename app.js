@@ -26,7 +26,7 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    nazov.textContent = 'GAGLS v hre';
+  
     if (!kod) {
       obsah.replaceChildren(
         odsek(quest.intro),
