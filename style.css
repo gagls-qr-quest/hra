@@ -28,3 +28,35 @@
   font-size: clamp(1.15rem, 2.5vw, 1.5rem);
   letter-spacing: 0.01em;
 }
+#obsah h2 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  font-size: 1.2rem;
+}
+
+.qrq-form {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.qrq-form .qrq-input {
+  flex: 1 1 12rem;
+}
+
+.qrq-ok {
+  color: #15803d;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+}
+
+.qrq-error {
+  color: #b91c1c;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+}
+
