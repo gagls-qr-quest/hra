@@ -32,20 +32,14 @@ function najdiStanoviste(quest, kod) {
   if (!quest || !Array.isArray(quest.stations)) {
     return undefined;
   }
-  const hladanyKod = normalizuj(kod);
   return quest.stations.find(
-    (stanoviste) => normalizuj(stanoviste.code == stanoviste.kod ?? stanoviste.id) === hladanyKod
+    (stanoviste) => stanoviste.code ===kod);
   );
 }
 
 function vykresliStanoviste(stanoviste) {
-  console.log('Načítané stanovište:', stanoviste);
-
- const nazovStanovista = stanoviste.name;
-
+const nazovStanovista = stanoviste.name;
 const textOtazky =stanoviste.task.question;
-    
-
 const spravneOdpovede=stanoviste.task.answers;
 
   let spravneOdpovede = [];
