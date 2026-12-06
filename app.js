@@ -34,37 +34,19 @@ function najdiStanoviste(quest, kod) {
   }
   const hladanyKod = normalizuj(kod);
   return quest.stations.find(
-    (stanoviste) => normalizuj(stanoviste.code ?? stanoviste.kod ?? stanoviste.id) === hladanyKod
+    (stanoviste) => normalizuj(stanoviste.code == stanoviste.kod ?? stanoviste.id) === hladanyKod
   );
 }
 
 function vykresliStanoviste(stanoviste) {
   console.log('Načítané stanovište:', stanoviste);
 
- const nazovStanovista = stanoviste.name ?? stanoviste.title ?? stanoviste.nazov ?? 'Stanovište';
+ const nazovStanovista = stanoviste.name;
 
-  const surovaOtazka =
-    stanoviste.task?.question ??
-    stanoviste.question ??
-    stanoviste.otazka ??
-    stanoviste.prompt ??
-    stanoviste.task ??
-    stanoviste.zadanie ??
-    stanoviste.text ??
-    '';
+const textOtazky =stanoviste.task.question;
+    
 
-  const textOtazky =
-    typeof surovaOtazka === 'string'
-      ? surovaOtazka
-      : surovaOtazka?.text ?? surovaOtazka?.question ?? '';
-
-  const suroveOdpovede =
-    stanoviste.task?.answers ??
-    stanoviste.task?.answer ??
-    stanoviste.answers ??
-    stanoviste.odpovede ??
-    stanoviste.answer ??
-    stanoviste.odpoved;
+const spravneOdpovede=stanoviste.task.answers;
 
   let spravneOdpovede = [];
   if (Array.isArray(suroveOdpovede)) {
@@ -134,8 +116,6 @@ async function spusti() {
       return;
     }
 
-    // TODO (úloha z 3. stretnutia): nájdi stanovište podľa kódu v quest.stations
-    //   a zobraz jeho názov a otázku. Pri neznámom kóde zobraz „Tento QR kód nepoznám“.
 const stanoviste = najdiStanoviste(quest, kod);
 
     if (!stanoviste) {
