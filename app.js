@@ -33,14 +33,13 @@ function najdiStanoviste(quest, kod) {
     return undefined;
   }
   return quest.stations.find(
-    (stanoviste) => stanoviste.code ===kod);
-  );
+    (stanoviste) => stanoviste.code === kod);
 }
 
 function vykresliStanoviste(stanoviste) {
 const nazovStanovista = stanoviste.name;
 const textOtazky =stanoviste.task.question;
-const spravneOdpovede=stanoviste.task.answers;
+const suroveOdpovede=stanoviste.task.answers;
 
   let spravneOdpovede = [];
   if (Array.isArray(suroveOdpovede)) {
@@ -101,6 +100,7 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
+    nazov.textContent = quest.title;
   
     if (!kod) {
       obsah.replaceChildren(
