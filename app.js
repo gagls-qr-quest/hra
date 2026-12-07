@@ -172,7 +172,8 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    if (nazov && quest.title);
+    if (nazov && quest.title) {
+      nazov.textContent = quest.title;
     }
 
     if (!kod) {
@@ -195,6 +196,7 @@ async function spusti() {
     obsah.replaceChildren(odsek(chyba.message, 'qrq-error'));
     console.error(chyba);
   }
-}
+
 
 spusti();
+}
