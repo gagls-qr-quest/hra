@@ -172,7 +172,7 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    if (nazov && quest.title) 
+    if (nazov && quest.title);
     }
 
     if (!kod) {
