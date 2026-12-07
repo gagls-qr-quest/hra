@@ -7,13 +7,13 @@
 //            .../hra/?s=G6A9WP         → naskenované stanovište (Skrinky v ukážke)
 //            .../hra/?q=draft          → rozpracovaný quest z editora (neskôr)
 // ------------------------------------------------------------------
-import { 
-  loadQuest, 
-  getQuestId, 
+import {
+  loadQuest,
+  getQuestId,
   getParam,
   loadProgress,
   saveProgress,
- } from 'https://gagls-qr-quest.github.io/shared/v1/qrq.js';
+} from 'https://gagls-qr-quest.github.io/shared/v1/qrq.js';
 
 const nazov = document.querySelector('#nazov');
 const obsah = document.querySelector('#obsah');
@@ -25,6 +25,7 @@ function odsek(text, trieda = '') {
   if (trieda) p.className = trieda;
   return p;
 }
+
 function normalizuj(text) {
   return String(text ?? '')
     .normalize('NFD')
@@ -40,8 +41,10 @@ function najdiStanoviste(quest, kod) {
   }
   const hladanyKod = normalizuj(kod);
   return quest.stations.find(
-    (stanoviste) => normalizuj(stanoviste.code) === hladanyKod);
+    (stanoviste) => normalizuj(stanoviste.code) === hladanyKod
+  );
 }
+
 function ziskajPostup(questId) {
   const ulozeny = loadProgress(questId);
   if (ulozeny && typeof ulozeny === 'object') {
@@ -55,10 +58,10 @@ function ulozPostup(questId, postup) {
   saveProgress(postup);
 }
 
-function vykresliStanoviste(stanoviste) {
-const nazovStanovista = stanoviste.name;
-const textOtazky =stanoviste.task.question;
-const suroveOdpovede=stanoviste.task.answers;
+function vykresliStanoviste(stanoviste, questId) {
+  const nazovStanovista = stanoviste.name;
+  const textOtazky = stanoviste.task?.question;
+  const suroveOdpovede = stanoviste.task?.answers;
 
   let spravneOdpovede = [];
   if (Array.isArray(suroveOdpovede)) {
@@ -66,7 +69,8 @@ const suroveOdpovede=stanoviste.task.answers;
   } else if (suroveOdpovede !== undefined && suroveOdpovede !== null) {
     spravneOdpovede = [suroveOdpovede];
   }
- const postup = ziskajPostup(questId);
+
+  const postup = ziskajPostup(questId);
   const kluc = stanoviste.code ?? stanoviste.id;
   const teraz = new Date().toISOString();
 
@@ -90,16 +94,15 @@ const suroveOdpovede=stanoviste.task.answers;
       nadpis,
       otazka,
       odsek('Už vyriešené', 'qrq-ok'),
-      odsek(`Body: ${postup.stations[kluc].points ?? 0} · Pokusy: ${postup.stations[kluc].attempts ?? 0}`, 'qrq-muted'),
+      odsek(
+        `Body: ${postup.stations[kluc].points ?? 0} · Pokusy: ${postup.stations[kluc].attempts ?? 0}`,
+        'qrq-muted',
+      ),
     );
     return;
   }
+
   ulozPostup(questId, postup);
-
-  const nadpis = document.createElement('h2');
-  nadpis.textContent = nazovStanovista;
-
-  const otazka = odsek(textOtazky || 'Otázka sa nenačítala (skontroluj konzolu F12).');
 
   const formular = document.createElement('form');
   formular.className = 'qrq-form';
@@ -123,6 +126,7 @@ const suroveOdpovede=stanoviste.task.answers;
   formular.addEventListener('submit', (udalost) => {
     udalost.preventDefault();
     if (!vstup.value.trim()) return;
+
     const aktualnyPostup = ziskajPostup(questId);
     aktualnyPostup.stations[kluc] ??= {
       foundAt: postup.stations[kluc].foundAt ?? new Date().toISOString(),
@@ -142,8 +146,8 @@ const suroveOdpovede=stanoviste.task.answers;
       aktualnyPostup.stations[kluc].solvedAt = new Date().toISOString();
       aktualnyPostup.stations[kluc].points =
         stanoviste.task?.points ?? stanoviste.points ?? 0;
-        
-        ulozPostup(questId, aktualnyPostup);
+
+      ulozPostup(questId, aktualnyPostup);
 
       spatnaVazba.textContent = 'Správne!';
       spatnaVazba.className = 'qrq-ok';
@@ -168,7 +172,9 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-  
+    if (nazov && quest.title) 
+    }
+
     if (!kod) {
       obsah.replaceChildren(
         odsek(quest.intro),
@@ -177,15 +183,15 @@ async function spusti() {
       return;
     }
 
-const stanoviste = najdiStanoviste(quest, kod);
+    const stanoviste = najdiStanoviste(quest, kod);
 
     if (!stanoviste) {
       obsah.replaceChildren(odsek('Tento QR kód nepoznám', 'qrq-error'));
       return;
     }
 
-    vykresliStanoviste(stanoviste,questId);
-  }catch (chyba) {
+    vykresliStanoviste(stanoviste, questId);
+  } catch (chyba) {
     obsah.replaceChildren(odsek(chyba.message, 'qrq-error'));
     console.error(chyba);
   }
