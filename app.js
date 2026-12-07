@@ -7,7 +7,13 @@
 //            .../hra/?s=G6A9WP         → naskenované stanovište (Skrinky v ukážke)
 //            .../hra/?q=draft          → rozpracovaný quest z editora (neskôr)
 // ------------------------------------------------------------------
-import { loadQuest, getQuestId, getParam } from 'https://gagls-qr-quest.github.io/shared/v1/qrq.js';
+import { 
+  loadQuest, 
+  getQuestId, 
+  getParam,
+  loadProgress,
+  saveProgress,
+ } from 'https://gagls-qr-quest.github.io/shared/v1/qrq.js';
 
 const nazov = document.querySelector('#nazov');
 const obsah = document.querySelector('#obsah');
@@ -32,8 +38,21 @@ function najdiStanoviste(quest, kod) {
   if (!quest || !Array.isArray(quest.stations)) {
     return undefined;
   }
+  const hladanyKod = normalizuj(kod);
   return quest.stations.find(
-    (stanoviste) => stanoviste.code === kod);
+    (stanoviste) => normalizuj(stanoviste.code) === hladanyKod);
+}
+function ziskajPostup(questId) {
+  const ulozeny = loadProgress(questId);
+  if (ulozeny && typeof ulozeny === 'object') {
+    ulozeny.stations ??= {};
+    return ulozeny;
+  }
+  return { questId, stations: {} };
+}
+
+function ulozPostup(questId, postup) {
+  saveProgress(postup);
 }
 
 function vykresliStanoviste(stanoviste) {
@@ -47,6 +66,35 @@ const suroveOdpovede=stanoviste.task.answers;
   } else if (suroveOdpovede !== undefined && suroveOdpovede !== null) {
     spravneOdpovede = [suroveOdpovede];
   }
+ const postup = ziskajPostup(questId);
+  const kluc = stanoviste.code ?? stanoviste.id;
+  const teraz = new Date().toISOString();
+
+  postup.stations[kluc] ??= {
+    foundAt: teraz,
+    solvedAt: null,
+    attempts: 0,
+    points: 0,
+  };
+  postup.stations[kluc].foundAt ??= teraz;
+
+  const uzVyriesene = Boolean(postup.stations[kluc].solvedAt);
+
+  const nadpis = document.createElement('h2');
+  nadpis.textContent = nazovStanovista;
+
+  const otazka = odsek(textOtazky || 'Otázka sa nenačítala (skontroluj konzolu F12).');
+
+  if (uzVyriesene) {
+    obsah.replaceChildren(
+      nadpis,
+      otazka,
+      odsek('Už vyriešené', 'qrq-ok'),
+      odsek(`Body: ${postup.stations[kluc].points ?? 0} · Pokusy: ${postup.stations[kluc].attempts ?? 0}`, 'qrq-muted'),
+    );
+    return;
+  }
+  ulozPostup(questId, postup);
 
   const nadpis = document.createElement('h2');
   nadpis.textContent = nazovStanovista;
@@ -74,6 +122,16 @@ const suroveOdpovede=stanoviste.task.answers;
 
   formular.addEventListener('submit', (udalost) => {
     udalost.preventDefault();
+    if (!vstup.value.trim()) return;
+    const aktualnyPostup = ziskajPostup(questId);
+    aktualnyPostup.stations[kluc] ??= {
+      foundAt: postup.stations[kluc].foundAt ?? new Date().toISOString(),
+      solvedAt: null,
+      attempts: 0,
+      points: 0,
+    };
+
+    aktualnyPostup.stations[kluc].attempts += 1;
 
     const normalizovanyVstup = normalizuj(vstup.value);
     const jeSpravne = spravneOdpovede.some(
@@ -81,9 +139,19 @@ const suroveOdpovede=stanoviste.task.answers;
     );
 
     if (jeSpravne) {
+      aktualnyPostup.stations[kluc].solvedAt = new Date().toISOString();
+      aktualnyPostup.stations[kluc].points =
+        stanoviste.task?.points ?? stanoviste.points ?? 0;
+        
+        ulozPostup(questId, aktualnyPostup);
+
       spatnaVazba.textContent = 'Správne!';
       spatnaVazba.className = 'qrq-ok';
+      vstup.disabled = true;
+      tlacidlo.disabled = true;
     } else {
+      ulozPostup(questId, aktualnyPostup);
+
       spatnaVazba.textContent = 'Skús znova';
       spatnaVazba.className = 'qrq-error';
       vstup.focus();
@@ -100,7 +168,6 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    nazov.textContent = quest.title;
   
     if (!kod) {
       obsah.replaceChildren(
@@ -117,7 +184,7 @@ const stanoviste = najdiStanoviste(quest, kod);
       return;
     }
 
-    vykresliStanoviste(stanoviste);
+    vykresliStanoviste(stanoviste,questId);
   }catch (chyba) {
     obsah.replaceChildren(odsek(chyba.message, 'qrq-error'));
     console.error(chyba);
