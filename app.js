@@ -26,8 +26,6 @@ function odsek(text, trieda = '') {
   return p;
 }
 
-
-
 function normalizuj(text) {
   return String(text ?? '')
     .normalize('NFD')
@@ -43,7 +41,7 @@ function najdiStanoviste(quest, kod) {
   }
   const hladanyKod = normalizuj(kod);
   return quest.stations.find(
-    (stanoviste) => normalizuj(stanoviste.code) === hladanyKod
+    (stanoviste) => normalizuj(stanoviste.code) === hladanyKod,
   );
 }
 
@@ -60,17 +58,116 @@ function ulozPostup(questId, postup) {
   saveProgress(postup);
 }
 
-function vykresliStanoviste(stanoviste, questId) {
-  const nazovStanovista = stanoviste.name;
-  const textOtazky = stanoviste.task?.question;
-  const suroveOdpovede = stanoviste.task?.answers;
+function ziskajMoznosti(uloha) {
+  const surove = uloha?.options ?? uloha?.choices ?? uloha?.moznosti ?? [];
+  if (!Array.isArray(surove)) return [];
+  return surove.map((moznost, index) => {
+    if (typeof moznost === 'object' && moznost !== null) {
+      const label = String(moznost.label ?? moznost.text ?? moznost.title ?? moznost.value ?? '');
+      const value = String(moznost.value ?? moznost.id ?? label);
+      return { index, label, value };
+    }
+    const text = String(moznost);
+    return { index, label: text, value: text };
+  });
+}
 
-  let spravneOdpovede = [];
-  if (Array.isArray(suroveOdpovede)) {
-    spravneOdpovede = suroveOdpovede;
-  } else if (suroveOdpovede !== undefined && suroveOdpovede !== null) {
-    spravneOdpovede = [suroveOdpovede];
+function ziskajSpravneOdpovede(uloha) {
+  const surove =
+    uloha?.answers ??
+    uloha?.correctAnswers ??
+    uloha?.correct ??
+    uloha?.answer ??
+    uloha?.correctAnswer ??
+    uloha?.correctIndex;
+
+  if (Array.isArray(surove)) return surove;
+  if (surove !== undefined && surove !== null && surove !== '') return [surove];
+  return [];
+}
+
+export function skontrolujOdpoved(uloha, vstup) {
+  if (!uloha || typeof uloha !== 'object') {
+    return { spravne: false, dovod: 'Chýba definícia úlohy.' };
   }
+
+  const typ = normalizuj(uloha.type ?? uloha.typ ?? 'text');
+  const spravne = ziskajSpravneOdpovede(uloha);
+
+  if (typ === 'number' || typ === 'cislo' || typ === 'numeric') {
+    const retazec = String(vstup ?? '').trim().replace(',', '.');
+    if (!retazec) {
+      return { spravne: false, dovod: 'Zadaj číslo.' };
+    }
+    const zadaneCislo = Number(retazec);
+    if (!Number.isFinite(zadaneCislo)) {
+      return { spravne: false, dovod: 'Zadaj platné číslo.' };
+    }
+
+    const tolerancia = Number(uloha.tolerance ?? 0);
+    const jeSpravne = spravne.some((polozka) => {
+      const ocakavane = Number(String(polozka ?? '').trim().replace(',', '.'));
+      if (!Number.isFinite(ocakavane)) return false;
+      return Math.abs(zadaneCislo - ocakavane) <= (Number.isFinite(tolerancia) ? tolerancia : 0);
+    });
+
+    return { spravne: jeSpravne };
+  }
+
+  if (typ === 'choice' || typ === 'vyber' || typ === 'single-choice') {
+    const moznosti = ziskajMoznosti(uloha);
+    const zadanyVstup = normalizuj(vstup);
+    if (!zadanyVstup) {
+      return { spravne: false, dovod: 'Vyber jednu z možností.' };
+    }
+
+    const jeSpravne = spravne.some((polozka) => {
+      if (polozka === undefined || polozka === null) return false;
+
+      if (typeof polozka === 'number' && Number.isInteger(polozka) && moznosti[polozka]) {
+        const cil = moznosti[polozka];
+        return normalizuj(cil.label) === zadanyVstup || normalizuj(cil.value) === zadanyVstup;
+      }
+
+      const normPolozka = normalizuj(polozka);
+      if (normPolozka === zadanyVstup) return true;
+
+      const najdenaMoznost = moznosti.find(
+        (m) => normalizuj(m.value) === normPolozka || String(m.index) === normPolozka,
+      );
+      if (najdenaMoznost) {
+        return (
+          normalizuj(najdenaMoznost.label) === zadanyVstup ||
+          normalizuj(najdenaMoznost.value) === zadanyVstup
+        );
+      }
+
+      return false;
+    });
+
+    return { spravne: jeSpravne };
+  }
+
+  const zadanyText = normalizuj(vstup);
+  if (!zadanyText) {
+    return { spravne: false, dovod: 'Napíš odpoveď.' };
+  }
+
+  const jeSpravne = spravne.some(
+    (polozka) =>
+      polozka !== undefined &&
+      polozka !== null &&
+      normalizuj(polozka) === zadanyText,
+  );
+
+  return { spravne: jeSpravne };
+}
+
+function vykresliStanoviste(stanoviste, questId) {
+  const uloha = stanoviste.task ?? stanoviste;
+  const typ = normalizuj(uloha.type ?? uloha.typ ?? 'text');
+  const nazovStanovista = stanoviste.name ?? stanoviste.title ?? 'Stanovište';
+  const textOtazky = uloha.question ?? uloha.prompt ?? uloha.text;
 
   const postup = ziskajPostup(questId);
   const kluc = stanoviste.code ?? stanoviste.id;
@@ -90,6 +187,10 @@ function vykresliStanoviste(stanoviste, questId) {
   nadpis.textContent = nazovStanovista;
 
   const otazka = odsek(textOtazky || 'Otázka sa nenačítala (skontroluj konzolu F12).');
+  const stavPokusov = odsek(
+    `Pokusy: ${postup.stations[kluc].attempts ?? 0}`,
+    'qrq-muted',
+  );
 
   if (uzVyriesene) {
     obsah.replaceChildren(
@@ -106,29 +207,13 @@ function vykresliStanoviste(stanoviste, questId) {
 
   ulozPostup(questId, postup);
 
-  const formular = document.createElement('form');
-  formular.className = 'qrq-form';
-
-  const vstup = document.createElement('input');
-  vstup.type = 'text';
-  vstup.className = 'qrq-input';
-  vstup.placeholder = 'Tvoja odpoveď';
-  vstup.autocomplete = 'off';
-  vstup.required = true;
-
-  const tlacidlo = document.createElement('button');
-  tlacidlo.type = 'submit';
-  tlacidlo.className = 'qrq-btn';
-  tlacidlo.textContent = 'Over';
-
   const spatnaVazba = odsek('', 'qrq-feedback');
+  // [DOPLNENÉ PRE S06] Kontajner pre ovládacie prvky podľa typu úlohy
+  const ovladace = document.createElement('div');
+  ovladace.className = 'qrq-uloha-vstup';
 
-  formular.append(vstup, tlacidlo);
-
-  formular.addEventListener('submit', (udalost) => {
-    udalost.preventDefault();
-    if (!vstup.value.trim()) return;
-
+  // [DOPLNENÉ PRE S06] Zjednotené vyhodnotenie odpovede a aktualizácia pokusov/postupu
+  const spracujPokus = (hodnota, prvkyNaZamknutie = []) => {
     const aktualnyPostup = ziskajPostup(questId);
     aktualnyPostup.stations[kluc] ??= {
       foundAt: postup.stations[kluc].foundAt ?? new Date().toISOString(),
@@ -137,35 +222,107 @@ function vykresliStanoviste(stanoviste, questId) {
       points: 0,
     };
 
-    aktualnyPostup.stations[kluc].attempts += 1;
+    const vysledok = skontrolujOdpoved(uloha, hodnota);
 
-    const normalizovanyVstup = normalizuj(vstup.value);
-    const jeSpravne = spravneOdpovede.some(
-      (spravna) => normalizuj(spravna) === normalizovanyVstup
-    );
-
-    if (jeSpravne) {
+    if (vysledok.spravne) {
       aktualnyPostup.stations[kluc].solvedAt = new Date().toISOString();
       aktualnyPostup.stations[kluc].points =
-        stanoviste.task?.points ?? stanoviste.points ?? 0;
+        uloha.points ?? stanoviste.points ?? 0;
 
       ulozPostup(questId, aktualnyPostup);
 
       spatnaVazba.textContent = 'Správne!';
       spatnaVazba.className = 'qrq-ok';
-      vstup.disabled = true;
-      tlacidlo.disabled = true;
+      prvkyNaZamknutie.forEach((prvok) => {
+        prvok.disabled = true;
+      });
     } else {
+      aktualnyPostup.stations[kluc].attempts += 1;
       ulozPostup(questId, aktualnyPostup);
 
-      spatnaVazba.textContent = 'Skús znova';
+      stavPokusov.textContent = `Pokusy: ${aktualnyPostup.stations[kluc].attempts}`;
+      spatnaVazba.textContent = vysledok.dovod ?? 'Skús znova';
       spatnaVazba.className = 'qrq-error';
-      vstup.focus();
-      vstup.select();
     }
-  });
+  };
 
-  obsah.replaceChildren(nadpis, otazka, formular, spatnaVazba);
+  if (typ === 'choice' || typ === 'vyber' || typ === 'single-choice') {
+    const moznosti = ziskajMoznosti(uloha);
+    const tlacidla = [];
+
+    moznosti.forEach((moznost) => {
+      const tlacidlo = document.createElement('button');
+      tlacidlo.type = 'button';
+      tlacidlo.className = 'qrq-btn';
+      tlacidlo.textContent = moznost.label;
+      tlacidla.push(tlacidlo);
+      ovladace.appendChild(tlacidlo);
+    });
+
+    tlacidla.forEach((tlacidlo) => {
+      tlacidlo.addEventListener('click', () => {
+        spracujPokus(tlacidlo.textContent, tlacidla);
+      });
+    });
+  // [DOPLNENÉ PRE S06] Typ number – číselné vstupné pole
+  } else if (typ === 'number' || typ === 'cislo' || typ === 'numeric') {
+    const formular = document.createElement('form');
+    formular.className = 'qrq-form';
+
+    const vstup = document.createElement('input');
+    vstup.type = 'number';
+    vstup.step = uloha.step ?? 'any';
+    vstup.className = 'qrq-input';
+    vstup.placeholder = 'Zadaj číslo';
+    vstup.required = true;
+
+    const tlacidlo = document.createElement('button');
+    tlacidlo.type = 'submit';
+    tlacidlo.className = 'qrq-btn';
+    tlacidlo.textContent = 'Over';
+
+    formular.append(vstup, tlacidlo);
+    formular.addEventListener('submit', (udalost) => {
+      udalost.preventDefault();
+      spracujPokus(vstup.value, [vstup, tlacidlo]);
+      if (!vstup.disabled) {
+        vstup.focus();
+        vstup.select();
+      }
+    });
+
+    ovladace.appendChild(formular);
+  } else {
+    const formular = document.createElement('form');
+    formular.className = 'qrq-form';
+
+    const vstup = document.createElement('input');
+    vstup.type = 'text';
+    vstup.className = 'qrq-input';
+    vstup.placeholder = 'Tvoja odpoveď';
+    vstup.autocomplete = 'off';
+    vstup.required = true;
+
+    const tlacidlo = document.createElement('button');
+    tlacidlo.type = 'submit';
+    tlacidlo.className = 'qrq-btn';
+    tlacidlo.textContent = 'Over';
+
+    formular.append(vstup, tlacidlo);
+    formular.addEventListener('submit', (udalost) => {
+      udalost.preventDefault();
+      if (!vstup.value.trim()) return;
+      spracujPokus(vstup.value, [vstup, tlacidlo]);
+      if (!vstup.disabled) {
+        vstup.focus();
+        vstup.select();
+      }
+    });
+
+    ovladace.appendChild(formular);
+  }
+
+  obsah.replaceChildren(nadpis, otazka, ovladace, spatnaVazba, stavPokusov);
 }
 
 async function spusti() {
@@ -174,7 +331,7 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    console.log('2.quest:',quest);
+    console.log('2.quest:', quest);
     if (nazov && quest.title) {
       nazov.textContent = quest.title;
     }
@@ -199,7 +356,6 @@ async function spusti() {
     obsah.replaceChildren(odsek(chyba.message, 'qrq-error'));
     console.error(chyba);
   }
-
 }
 
 spusti();
