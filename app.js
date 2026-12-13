@@ -26,6 +26,8 @@ function odsek(text, trieda = '') {
   return p;
 }
 
+
+
 function normalizuj(text) {
   return String(text ?? '')
     .normalize('NFD')
@@ -172,6 +174,7 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
+    console.log('2.quest:',quest);
     if (nazov && quest.title) {
       nazov.textContent = quest.title;
     }
@@ -197,6 +200,6 @@ async function spusti() {
     console.error(chyba);
   }
 
+}
 
 spusti();
-}
