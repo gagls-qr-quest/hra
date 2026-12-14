@@ -164,13 +164,13 @@ export function skontrolujOdpoved(uloha, vstup) {
 }
 
 function vykresliStanoviste(stanoviste, questId) {
-  const uloha = stanoviste.task ?? stanoviste;
-  const typ = normalizuj(uloha.type ?? uloha.typ ?? 'text');
-  const nazovStanovista = stanoviste.name ?? stanoviste.title ?? 'Stanovište';
-  const textOtazky = uloha.question ?? uloha.prompt ?? uloha.text;
+  const uloha = stanoviste.task;
+  const typ = uloha.type;
+  const nazovStanovista = stanoviste.name;
+  const textOtazky = uloha.question;
 
   const postup = ziskajPostup(questId);
-  const kluc = stanoviste.code ?? stanoviste.id;
+  const kluc = stanoviste.id;
   const teraz = new Date().toISOString();
 
   postup.stations[kluc] ??= {
@@ -180,6 +180,7 @@ function vykresliStanoviste(stanoviste, questId) {
     points: 0,
   };
   postup.stations[kluc].foundAt ??= teraz;
+  postup.lastStation = stanoviste.id;
 
   const uzVyriesene = Boolean(postup.stations[kluc].solvedAt);
 
@@ -193,6 +194,7 @@ function vykresliStanoviste(stanoviste, questId) {
   );
 
   if (uzVyriesene) {
+    ulozPostup(questId, postup);
     obsah.replaceChildren(
       nadpis,
       otazka,
@@ -208,11 +210,9 @@ function vykresliStanoviste(stanoviste, questId) {
   ulozPostup(questId, postup);
 
   const spatnaVazba = odsek('', 'qrq-feedback');
-  // [DOPLNENÉ PRE S06] Kontajner pre ovládacie prvky podľa typu úlohy
   const ovladace = document.createElement('div');
   ovladace.className = 'qrq-uloha-vstup';
 
-  // [DOPLNENÉ PRE S06] Zjednotené vyhodnotenie odpovede a aktualizácia pokusov/postupu
   const spracujPokus = (hodnota, prvkyNaZamknutie = []) => {
     const aktualnyPostup = ziskajPostup(questId);
     aktualnyPostup.stations[kluc] ??= {
@@ -221,6 +221,7 @@ function vykresliStanoviste(stanoviste, questId) {
       attempts: 0,
       points: 0,
     };
+    aktualnyPostup.lastStation = stanoviste.id;
 
     const vysledok = skontrolujOdpoved(uloha, hodnota);
 
@@ -264,7 +265,7 @@ function vykresliStanoviste(stanoviste, questId) {
         spracujPokus(tlacidlo.textContent, tlacidla);
       });
     });
-  // [DOPLNENÉ PRE S06] Typ number – číselné vstupné pole
+
   } else if (typ === 'number' || typ === 'cislo' || typ === 'numeric') {
     const formular = document.createElement('form');
     formular.className = 'qrq-form';
@@ -331,10 +332,6 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
-    console.log('2.quest:', quest);
-    if (nazov && quest.title) {
-      nazov.textContent = quest.title;
-    }
 
     if (!kod) {
       obsah.replaceChildren(
