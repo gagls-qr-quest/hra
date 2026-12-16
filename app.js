@@ -262,7 +262,7 @@ function vykresliStanoviste(stanoviste, questId) {
 
     tlacidla.forEach((tlacidlo) => {
       tlacidlo.addEventListener('click', () => {
-        spracujPokus(tlacidlo.textContent, tlacidla);
+        spracujPokus(moznost.value, tlacidla);
       });
     });
 
