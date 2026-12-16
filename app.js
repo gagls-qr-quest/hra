@@ -164,13 +164,13 @@ export function skontrolujOdpoved(uloha, vstup) {
 }
 
 function vykresliStanoviste(stanoviste, questId) {
-  const uloha = stanoviste.task;
-  const typ = uloha.type;
-  const nazovStanovista = stanoviste.name;
-  const textOtazky = uloha.question;
+  const uloha = stanoviste.task ?? stanoviste.question ?? stanoviste;
+  const typ = normalizuj(uloha?.type ?? uloha?.typ ?? '');
+  const nazovStanovista = stanoviste.name || stanoviste.title || 'Stanovište';
+  const textOtazky = uloha?.question ?? uloha?.prompt ?? uloha?.text ?? '';
 
   const postup = ziskajPostup(questId);
-  const kluc = stanoviste.id;
+  const kluc = stanoviste.id ?? stanoviste.code ?? nazovStanovista;
   const teraz = new Date().toISOString();
 
   postup.stations[kluc] ??= {
@@ -180,7 +180,7 @@ function vykresliStanoviste(stanoviste, questId) {
     points: 0,
   };
   postup.stations[kluc].foundAt ??= teraz;
-  postup.lastStation = stanoviste.id;
+  postup.lastStation = stanoviste.id ?? kluc;
 
   const uzVyriesene = Boolean(postup.stations[kluc].solvedAt);
 
@@ -221,14 +221,14 @@ function vykresliStanoviste(stanoviste, questId) {
       attempts: 0,
       points: 0,
     };
-    aktualnyPostup.lastStation = stanoviste.id;
+    aktualnyPostup.lastStation = stanoviste.id ?? kluc;
 
     const vysledok = skontrolujOdpoved(uloha, hodnota);
 
     if (vysledok.spravne) {
       aktualnyPostup.stations[kluc].solvedAt = new Date().toISOString();
       aktualnyPostup.stations[kluc].points =
-        uloha.points ?? stanoviste.points ?? 0;
+        uloha?.points ?? stanoviste.points ?? 0;
 
       ulozPostup(questId, aktualnyPostup);
 
@@ -256,16 +256,12 @@ function vykresliStanoviste(stanoviste, questId) {
       tlacidlo.type = 'button';
       tlacidlo.className = 'qrq-btn';
       tlacidlo.textContent = moznost.label;
-      tlacidla.push(tlacidlo);
-      ovladace.appendChild(tlacidlo);
-    });
-
-    tlacidla.forEach((tlacidlo) => {
       tlacidlo.addEventListener('click', () => {
         spracujPokus(moznost.value, tlacidla);
       });
+      tlacidla.push(tlacidlo);
+      ovladace.appendChild(tlacidlo);
     });
-
   } else if (typ === 'number' || typ === 'cislo' || typ === 'numeric') {
     const formular = document.createElement('form');
     formular.className = 'qrq-form';
@@ -332,6 +328,9 @@ async function spusti() {
 
   try {
     const quest = await loadQuest(questId);
+    if (nazov && quest?.title) {
+      nazov.textContent = quest.title;
+    }
 
     if (!kod) {
       obsah.replaceChildren(
